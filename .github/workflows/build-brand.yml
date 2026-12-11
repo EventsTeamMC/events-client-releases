@@ -35,6 +35,9 @@ on:
       ref:
         description: 'Tag o commit de events-client'
         default: 'main'
+      version:
+        description: 'Versión (opcional, Tauri): otro número para el mismo código, p. ej. 2.0.1 para que actualicen los que ya tienen la 2.0.0'
+        default: ''
       dry_run:
         description: 'Prueba: compila y no publica ni avisa al backend'
         type: boolean
@@ -82,6 +85,7 @@ jobs:
         env:
           SOURCE_TOKEN: ${{ secrets.SOURCE_TOKEN }}
           REF: ${{ inputs.ref }}
+          VERSION_IN: ${{ inputs.version }}
         run: |
           set -euo pipefail
           [[ "$REF" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]*$ ]] || { echo "::error::ref no válido"; exit 1; }
@@ -92,8 +96,14 @@ jobs:
           echo "sha=$(git -C src rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           if [ -f src/tauri/src-tauri/tauri.conf.json ]; then
             echo "tauri=true" >> "$GITHUB_OUTPUT"
-            echo "version=$(node -p "require('./src/tauri/src-tauri/tauri.conf.json').version")" >> "$GITHUB_OUTPUT"
+            V=$(node -p "require('./src/tauri/src-tauri/tauri.conf.json').version")
+            if [ -n "$VERSION_IN" ]; then
+              [[ "$VERSION_IN" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "::error::versión no válida"; exit 1; }
+              V="$VERSION_IN"
+            fi
+            echo "version=$V" >> "$GITHUB_OUTPUT"
           else
+            [ -z "$VERSION_IN" ] || { echo "::error::la versión solo se puede cambiar en Tauri"; exit 1; }
             echo "tauri=false" >> "$GITHUB_OUTPUT"
             echo "version=$(node -p "require('./src/package.json').version")" >> "$GITHUB_OUTPUT"
           fi
